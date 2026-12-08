@@ -11,11 +11,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-ARG TRINO_VERSION=391
+ARG TRINO_VERSION=484
 
 FROM trinodb/trino:${TRINO_VERSION}
 
-ARG CONNECTOR_VERSION=4.3.0-391
+ARG CONNECTOR_VERSION=4.8.1-484
 
 USER root:root
 RUN \
