@@ -17,15 +17,22 @@ FROM trinodb/trino:${TRINO_VERSION}
 
 ARG CONNECTOR_VERSION=4.8.1-484
 
-USER root:root
-RUN \
-    apt-get update && \
-    apt-get -y -q install unzip ca-certificates wget uuid-runtime gettext && \
-    export BASE_VERSION=$(echo $CONNECTOR_VERSION | cut -d '-' -f 1) && \
-    wget -q -O /tmp/aerospike.zip "https://www.aerospike.com/artifacts/enterprise/aerospike-trino/$BASE_VERSION/aerospike-trino-$CONNECTOR_VERSION.zip" && \
-    unzip -q /tmp/aerospike.zip -d /tmp && \
-    mv /tmp/trino-aerospike-$CONNECTOR_VERSION /usr/lib/trino/plugin/aerospike && \
-    chown -R trino:trino /usr/lib/trino/plugin/aerospike
+# trinodb/trino:484 is a Red Hat hardened image (hi/core-runtime). It has
+# bash, coreutils, curl, and a JDK, and it has no package manager, so
+# apt-get cannot install unzip, wget, uuidgen, or envsubst. curl and jar
+# are already on PATH. USER root is sufficient to install the plugin; the
+# hardened image does not require a root group name.
+USER root
+RUN set -eux; \
+    BASE_VERSION=$(echo "$CONNECTOR_VERSION" | cut -d '-' -f 1); \
+    curl -fsSL -o /tmp/aerospike.zip \
+      "https://www.aerospike.com/artifacts/enterprise/aerospike-trino/${BASE_VERSION}/aerospike-trino-${CONNECTOR_VERSION}.zip"; \
+    rm -rf /tmp/aerospike-plugin; \
+    mkdir -p /tmp/aerospike-plugin; \
+    (cd /tmp/aerospike-plugin && jar xf /tmp/aerospike.zip); \
+    mv "/tmp/aerospike-plugin/trino-aerospike-${CONNECTOR_VERSION}" /usr/lib/trino/plugin/aerospike; \
+    chown -R trino:trino /usr/lib/trino/plugin/aerospike; \
+    rm -rf /tmp/aerospike.zip /tmp/aerospike-plugin
 
 COPY --chown=trino:trino docker/etc /etc/trino
 COPY template setup.sh /tmp/
